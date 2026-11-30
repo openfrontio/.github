@@ -326,6 +326,12 @@ jobs:
       # the action treats empty as "not provided" (`inputs.github_token ||
       # github.token`, `inputs.allowed_non_write_users != ''`), so the same
       # step serves both auth modes.
+      #
+      # allow_fork_prs: since claude-code-action#2114 (2026-11-23, picked up
+      # through @v1) the action skips fork PRs unless this is "true", and the
+      # step succeeds without reviewing. Fork mode is safe to opt in: the
+      # checkout is the base branch and the PR is read only through `gh pr
+      # diff`, so no fork code is checked out or run.
       - name: Claude multi-agent review (primary account)
         id: primary
         if: steps.scope.outputs.mode != 'none'
@@ -335,6 +341,7 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ env.FORK_MODE == 'true' && secrets.GITHUB_TOKEN || '' }}
           allowed_non_write_users: ${{ env.FORK_MODE == 'true' && '*' || '' }}
+          allow_fork_prs: ${{ env.FORK_MODE == 'true' && 'true' || 'false' }}
           path_to_claude_code_executable: ${{ steps.install-claude.outputs.path }}
           plugin_marketplaces: "https://github.com/anthropics/claude-code.git"
           plugins: "code-review@claude-code-plugins"
@@ -364,6 +371,7 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN_BACKUP }}
           github_token: ${{ env.FORK_MODE == 'true' && secrets.GITHUB_TOKEN || '' }}
           allowed_non_write_users: ${{ env.FORK_MODE == 'true' && '*' || '' }}
+          allow_fork_prs: ${{ env.FORK_MODE == 'true' && 'true' || 'false' }}
           path_to_claude_code_executable: ${{ steps.install-claude.outputs.path }}
           plugin_marketplaces: "https://github.com/anthropics/claude-code.git"
           plugins: "code-review@claude-code-plugins"
