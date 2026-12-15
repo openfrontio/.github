@@ -73,7 +73,11 @@ on:
 
 jobs:
   review:
-    if: github.event.pull_request.draft == false
+    # Bot-authored PRs (dependabot bumps, openfront-backport cherry-picks of
+    # already-reviewed commits) are skipped: the action refuses non-human
+    # actors unless allowed_bots is set, which turned every such PR red, and
+    # neither kind needs a review.
+    if: github.event.pull_request.draft == false && github.event.pull_request.user.type != 'Bot'
     runs-on: ${{ inputs.runner }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     concurrency:
@@ -423,6 +427,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
+          EXEC_FILE: ${{ steps.backup.outputs.execution_file || steps.primary.outputs.execution_file }}
         run: |
           set -euo pipefail
           count=$(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" \
@@ -433,6 +438,12 @@ jobs:
             | wc -l)
           echo "Claude review comments on PR #$PR: issue=$count inline=$reviews"
           if [ "$count" -eq 0 ] && [ "$reviews" -eq 0 ]; then
+            # Say why: print only the model's own closing text (not the tool
+            # stream show-full-output would log), e.g. a triage skip reason.
+            if [ -n "$EXEC_FILE" ] && [ -f "$EXEC_FILE" ]; then
+              echo "Last messages from the model:"
+              jq -r '[.[] | select(.type == "assistant") | .message.content[]? | select(.type == "text") | .text] | .[-3:][]' "$EXEC_FILE" || true
+            fi
             echo "::error::Claude review finished without posting any comment on PR #$PR"
             exit 1
           fi
